@@ -63,7 +63,7 @@ describe('BudgetContext', () => {
         pillarId: 'needs',
         category: 'Loyer',
         title: 'Loyer partiel',
-        date: `${capturedContext.currentPeriodKey}-05T10:00:00.000Z`,
+        date: `${capturedContext.currentPeriodKey}-01T10:00:00.000Z`,
       });
       if (tx) expenseTxId = tx.id;
     });
