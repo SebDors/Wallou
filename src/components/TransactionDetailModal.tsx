@@ -11,7 +11,7 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
-import { X, Trash2, Edit3, Home, Coffee, PiggyBank, ArrowUpCircle, RotateCcw, Plus } from 'lucide-react-native';
+import { X, Trash2, Edit3, Home, Coffee, PiggyBank, ArrowUpCircle, RotateCcw, Plus, Calendar, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../context/ThemeContext';
 import { useBudget } from '../context/BudgetContext';
@@ -24,6 +24,33 @@ export interface TransactionDetailModalProps {
   visible: boolean;
   onClose: () => void;
   startEditing?: boolean;
+}
+
+function formatDateFrInput(date: Date): string {
+  const d = String(date.getDate()).padStart(2, '0');
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const y = String(date.getFullYear());
+  return `${d}/${m}/${y}`;
+}
+
+function parseDateFrInput(str: string): Date | null {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(str.trim());
+  if (!match) return null;
+  const day = parseInt(match[1], 10);
+  const month = parseInt(match[2], 10);
+  const year = parseInt(match[3], 10);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1970 || year > 2100) {
+    return null;
+  }
+  const candidate = new Date(year, month - 1, day, 12, 0, 0, 0);
+  if (
+    candidate.getFullYear() !== year ||
+    candidate.getMonth() !== month - 1 ||
+    candidate.getDate() !== day
+  ) {
+    return null;
+  }
+  return candidate;
 }
 
 export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
@@ -43,6 +70,8 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
   const [editAmount, setEditAmount] = useState('');
   const [editPillar, setEditPillar] = useState<PillarId>('needs');
   const [editCategory, setEditCategory] = useState<string>('');
+  const [editDate, setEditDate] = useState<Date>(new Date());
+  const [editDateInput, setEditDateInput] = useState<string>('');
   const [isAddingCategory, setIsAddingCategory] = useState<boolean>(false);
   const [newCategoryName, setNewCategoryName] = useState<string>('');
 
@@ -52,6 +81,10 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
       setEditAmount(String(transaction.amount));
       setEditPillar(transaction.pillarId || 'needs');
       setEditCategory(transaction.category || '');
+      const initialDate = transaction.date ? new Date(transaction.date) : new Date();
+      const safeDate = isNaN(initialDate.getTime()) ? new Date() : initialDate;
+      setEditDate(safeDate);
+      setEditDateInput(formatDateFrInput(safeDate));
       setIsAddingCategory(false);
       setNewCategoryName('');
       setIsEditing(startEditing);
@@ -59,6 +92,29 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
       setRefundAmount('');
     }
   }, [transaction, startEditing, visible]);
+
+  const applyEditDate = (nextDate: Date) => {
+    setEditDate(nextDate);
+    setEditDateInput(formatDateFrInput(nextDate));
+  };
+
+  const handleDateTextChange = (text: string) => {
+    const digits = text.replace(/\D/g, '').slice(0, 8);
+    let formatted = digits;
+    if (digits.length > 4) {
+      formatted = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+    } else if (digits.length > 2) {
+      formatted = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+    }
+    if (text.length < editDateInput.length && !text.endsWith('/') && text.length === 2) {
+      formatted = digits.slice(0, 2);
+    }
+    setEditDateInput(formatted);
+    const parsed = parseDateFrInput(formatted);
+    if (parsed) {
+      setEditDate(parsed);
+    }
+  };
 
   const allDisplayCategories = React.useMemo(() => {
     const list = [...(categories || [])];
@@ -128,9 +184,26 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
       return;
     }
 
+    const parsedDate = parseDateFrInput(editDateInput);
+    if (!parsedDate) {
+      showError('Date invalide', 'Veuillez saisir une date valide au format JJ/MM/AAAA.');
+      return;
+    }
+
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch {}
+
+    const origDate = transaction.date ? new Date(transaction.date) : new Date();
+    const finalDate = new Date(
+      parsedDate.getFullYear(),
+      parsedDate.getMonth(),
+      parsedDate.getDate(),
+      isNaN(origDate.getTime()) ? 12 : origDate.getHours(),
+      isNaN(origDate.getTime()) ? 0 : origDate.getMinutes(),
+      isNaN(origDate.getTime()) ? 0 : origDate.getSeconds(),
+      0
+    );
 
     const effectivePillar = transaction.type !== 'income' ? editPillar : undefined;
     const finalCategory =
@@ -151,6 +224,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
       amount: parsed,
       pillarId: effectivePillar,
       category: finalCategory,
+      date: finalDate.toISOString(),
     });
     onClose();
   };
@@ -558,6 +632,155 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
                     ]}
                   />
 
+                  <Text style={[theme.typography.caption, { color: theme.colors.text.secondary, marginTop: 12, marginBottom: 6 }]}>
+                    Date (JJ/MM/AAAA)
+                  </Text>
+                  <View style={styles.editDateRow}>
+                    <View style={styles.editDateQuickChips}>
+                      {(() => {
+                        const nowD = new Date();
+                        const yestD = new Date();
+                        yestD.setDate(yestD.getDate() - 1);
+                        const isTodayEdit = editDateInput === formatDateFrInput(nowD);
+                        const isYestEdit = editDateInput === formatDateFrInput(yestD);
+                        return (
+                          <>
+                            <Pressable
+                              onPress={() => {
+                                applyEditDate(nowD);
+                                try {
+                                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                } catch {}
+                              }}
+                              style={[
+                                styles.dateChip,
+                                {
+                                  backgroundColor: isTodayEdit
+                                    ? theme.colors.pillar.savings
+                                    : theme.colors.bg.surfaceSubtle,
+                                  borderColor: isTodayEdit
+                                    ? theme.colors.pillar.savings
+                                    : theme.colors.border.subtle,
+                                  borderRadius: theme.radii.full,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  theme.typography.caption,
+                                  {
+                                    color: isTodayEdit ? '#FFFFFF' : theme.colors.text.secondary,
+                                    fontWeight: isTodayEdit ? '700' : '500',
+                                    fontSize: 11,
+                                  },
+                                ]}
+                              >
+                                Aujourd'hui
+                              </Text>
+                            </Pressable>
+
+                            <Pressable
+                              onPress={() => {
+                                applyEditDate(yestD);
+                                try {
+                                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                } catch {}
+                              }}
+                              style={[
+                                styles.dateChip,
+                                {
+                                  backgroundColor: isYestEdit
+                                    ? theme.colors.pillar.savings
+                                    : theme.colors.bg.surfaceSubtle,
+                                  borderColor: isYestEdit
+                                    ? theme.colors.pillar.savings
+                                    : theme.colors.border.subtle,
+                                  borderRadius: theme.radii.full,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  theme.typography.caption,
+                                  {
+                                    color: isYestEdit ? '#FFFFFF' : theme.colors.text.secondary,
+                                    fontWeight: isYestEdit ? '700' : '500',
+                                    fontSize: 11,
+                                  },
+                                ]}
+                              >
+                                Hier
+                              </Text>
+                            </Pressable>
+                          </>
+                        );
+                      })()}
+                    </View>
+
+                    <View
+                      style={[
+                        styles.dateStepper,
+                        {
+                          backgroundColor: theme.colors.bg.surfaceSubtle,
+                          borderColor:
+                            parseDateFrInput(editDateInput) === null && editDateInput.length > 0
+                              ? theme.colors.status.overrun
+                              : theme.colors.border.subtle,
+                          borderRadius: theme.radii.md,
+                        },
+                      ]}
+                    >
+                      <Pressable
+                        onPress={() => {
+                          const prev = new Date(editDate);
+                          prev.setDate(prev.getDate() - 1);
+                          applyEditDate(prev);
+                          try {
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                          } catch {}
+                        }}
+                        hitSlop={8}
+                        style={styles.dateStepperArrow}
+                        accessibilityLabel="Jour précédent"
+                      >
+                        <ChevronLeft size={16} color={theme.colors.text.primary} />
+                      </Pressable>
+
+                      <View style={styles.dateInputWrap}>
+                        <Calendar size={14} color={theme.colors.text.secondary} style={{ marginRight: 6 }} />
+                        <TextInput
+                          value={editDateInput}
+                          onChangeText={handleDateTextChange}
+                          keyboardType="number-pad"
+                          placeholder="JJ/MM/AAAA"
+                          placeholderTextColor={theme.colors.text.muted}
+                          maxLength={10}
+                          style={[
+                            styles.dateTextInput,
+                            theme.typography.tabularNums,
+                            { color: theme.colors.text.primary },
+                          ]}
+                        />
+                      </View>
+
+                      <Pressable
+                        onPress={() => {
+                          const next = new Date(editDate);
+                          next.setDate(next.getDate() + 1);
+                          applyEditDate(next);
+                          try {
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                          } catch {}
+                        }}
+                        hitSlop={8}
+                        style={styles.dateStepperArrow}
+                        accessibilityLabel="Jour suivant"
+                      >
+                        <ChevronRight size={16} color={theme.colors.text.primary} />
+                      </Pressable>
+                    </View>
+                  </View>
+
                   {!isIncome && (
                     <>
                       <Text style={[theme.typography.caption, { color: theme.colors.text.secondary, marginTop: 12, marginBottom: 6 }]}>
@@ -905,5 +1128,45 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderWidth: 1,
     marginTop: 8,
+  },
+  editDateRow: {
+    gap: 8,
+  },
+  editDateQuickChips: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  dateChip: {
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+  },
+  dateStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    height: 44,
+    paddingHorizontal: 6,
+  },
+  dateStepperArrow: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1,
+  },
+  dateTextInput: {
+    fontSize: 15,
+    fontWeight: '600',
+    paddingVertical: 4,
+    minWidth: 96,
+    textAlign: 'center',
   },
 });

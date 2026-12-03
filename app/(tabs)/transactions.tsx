@@ -148,11 +148,32 @@ export default function TransactionsScreen() {
   }, [transactions, isAllPeriods, currentPeriodKey, startDayOfMonth]);
 
 
+  // Exclude only legacy duplicate refund transactions already tracked on an expense
+  const visiblePeriodTransactions = useMemo(() => {
+    const expenseMap = new Map<string, Transaction>();
+    for (const t of periodTransactions) {
+      if (t.type === 'expense') {
+        expenseMap.set(t.id, t);
+      }
+    }
+    return periodTransactions.filter((t) => {
+      if (t.type !== 'refund') return true;
+      if (t.targetExpenseIds && t.targetExpenseIds.length > 0) {
+        const alreadyTrackedOnExpense = t.targetExpenseIds.some((id) => {
+          const target = expenseMap.get(id);
+          return Boolean(target && typeof target.refundedAmount === 'number' && target.refundedAmount > 0);
+        });
+        if (alreadyTrackedOnExpense) return false;
+      }
+      return true;
+    });
+  }, [periodTransactions]);
+
   // Available categories strictly matching user-defined categories from Settings
   const availableCategories = useMemo(() => {
     if (!categories || categories.length === 0) return [];
 
-    let base = periodTransactions.filter((t) => t.type !== 'refund');
+    let base = visiblePeriodTransactions;
     if (activeFilter === 'needs') {
       base = base.filter((t) => t.pillarId === 'needs');
     } else if (activeFilter === 'wants') {
@@ -172,7 +193,7 @@ export default function TransactionsScreen() {
         return { name: clean, count };
       })
       .filter((c) => c.name.length > 0);
-  }, [categories, periodTransactions, activeFilter]);
+  }, [categories, visiblePeriodTransactions, activeFilter]);
 
   // If selected category is no longer present in available categories, reset to all
   useEffect(() => {
@@ -181,9 +202,9 @@ export default function TransactionsScreen() {
     }
   }, [availableCategories, selectedCategory]);
 
-  // Filtered transactions (excluding phantom refund transactions)
+  // Filtered transactions (including standalone refunds from '+')
   const filteredTransactions = useMemo(() => {
-    let result = periodTransactions.filter((t) => t.type !== 'refund');
+    let result = visiblePeriodTransactions;
 
     // Filter by type / pillar
     if (activeFilter === 'needs') {
@@ -216,7 +237,7 @@ export default function TransactionsScreen() {
 
     // Chronological order: newest first
     return result.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [periodTransactions, activeFilter, selectedCategory, searchQuery]);
+  }, [visiblePeriodTransactions, activeFilter, selectedCategory, searchQuery]);
 
   // Group by date with future/upcoming distinction within 3 days and dual delimiters
   const groupedSections = useMemo(() => {
