@@ -1,17 +1,18 @@
-# 🚀 Wallou — Version 1.3.9
+# 🚀 Wallou — Version 1.3.10
 
-Bienvenue sur la mise à jour **1.3.9** de **Wallou** !
+Bienvenue sur la mise à jour **1.3.10** de **Wallou** !
 
 ---
 
-## 🌟 Nouveautés & Améliorations de la Version 1.3.9
+## 🌟 Nouveautés & Correctifs de la Version 1.3.10
 
-### 💶 Remboursement groupé : Choix par Montant ou par Pourcentage
-* **Sélecteur de mode intégré** : Lors de la sélection de plusieurs dépenses, le calculateur de remboursement propose désormais un sélecteur segmenté fluide **Pourcentage (%)** / **Montant (€)** fidèle à la direction artistique de Wallou.
-* **Répartition proportionnelle exacte** : En mode **Montant**, saisissez directement le montant total remboursé (ou utilisez les raccourcis *25 %*, *Moitié*, *75 %*, *Total*). Le montant est réparti proportionnellement sur chaque dépense sélectionnée au centime près, avec affichage en temps réel du pourcentage équivalent et du reste à votre charge.
-* **Conversion fluide entre modes** : Passer de *Pourcentage* à *Montant* (et inversement) conserve et convertit automatiquement la valeur saisie, avec gestion optimisée du clavier.
+### 🔄 Visibilité des remboursements dans la page Opérations
+* **Remboursements ajoutés via `+` désormais visibles** : Les remboursements enregistrés depuis le bouton rapide `+` apparaissent maintenant directement dans l'onglet **Opérations** (dans *Tous*, dans leur pilier associé ainsi que dans les filtres par catégorie), tout comme dans les *Dernières opérations* de l'accueil.
+
+### 📅 Modification de la date d'une opération
+* **Édition complète de la date** : Depuis le détail d'une opération (*Modifier*), vous pouvez désormais changer sa date très simplement via les raccourcis **Aujourd'hui** / **Hier**, les flèches jour par jour (`<` / `>`), ou en saisissant directement une date au format `JJ/MM/AAAA`.
 
 ---
 
 ### 📱 Installation de l'APK Android
-Téléchargez le fichier `Wallou-v1.3.9.apk` ci-dessous et installez-le directement sur votre appareil Android.
+Téléchargez le fichier `Wallou-v1.3.10.apk` ci-dessous et installez-le directement sur votre appareil Android.
